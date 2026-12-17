@@ -1,0 +1,1682 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173b57">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Gestión Operativa de Recorridos v3</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --navy:#173b57;--blue:#23658a;--blue-hover:#1b506e;--bg:#f2f5f8;--card:#ffffff;
+  --line:#dce4e9;--muted:#5c707e;--text:#182630;
+  --green:#167a4d;--green-bg:#e5f5ed;
+  --amber:#9a630d;--amber-bg:#fff4d8;
+  --red:#a62924;--red-bg:#fff0ef;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(135deg,#133148,#1d4e70);color:#fff;padding:18px max(16px,calc((100% - 1180px)/2));box-shadow:0 2px 10px rgba(15,40,60,.15)}
+header .head-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:1.3rem;margin:0 0 3px;letter-spacing:-.01em}
+header p{margin:0;color:#d6e6f0;font-size:.88rem}
+.badge-save{font-size:.76rem;background:rgba(255,255,255,.15);padding:5px 10px;border-radius:999px;white-space:nowrap}
+
+main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.grid-top{display:grid;grid-template-columns:1.05fr 1.15fr;gap:16px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 2px 8px rgba(20,50,70,.05)}
+h2{font-size:1.03rem;margin:0 0 12px;display:flex;align-items:center;gap:8px;color:var(--navy)}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.row-between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.grow{flex:1;min-width:180px}
+.field{flex:1;min-width:165px}
+.field.small{flex:0 0 175px}
+label{font-size:.8rem;font-weight:650;display:block;margin:0 0 5px;color:#334957}
+input,textarea,select{width:100%;border:1px solid #c9d5dd;border-radius:9px;padding:10px 11px;font:inherit;background:#fff;color:var(--text);transition:border-color .15s}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(35,101,138,.12)}
+textarea{min-height:66px;resize:vertical}
+
+button,.btn-label{border:0;border-radius:9px;padding:10px 14px;font:600 .88rem system-ui;cursor:pointer;background:var(--blue);color:#fff;transition:background .15s,transform .05s;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+button:hover,.btn-label:hover{background:var(--blue-hover)}
+button:active{transform:translateY(1px)}
+button.secondary,.btn-label.secondary{background:#e7eef3;color:#1f3b4c}
+button.secondary:hover,.btn-label.secondary:hover{background:#d9e4ec}
+button.success{background:var(--green);color:#fff}
+button.success:hover{background:#12643f}
+button.warning{background:#b46d0a;color:#fff}
+button.danger{background:var(--red-bg);color:var(--red);border:1px solid #f7cfcc}
+button.danger:hover{background:#ffe1df}
+button:disabled{opacity:.48;cursor:not-allowed}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.stat{background:#f1f5f8;border:1px solid #e3eaef;border-radius:10px;padding:9px 10px}
+.stat strong{display:block;font-size:1.22rem;color:var(--navy);line-height:1.2}
+.stat span{font-size:.74rem;color:var(--muted)}
+.stat.green strong{color:var(--green)}
+.stat.amber strong{color:var(--amber)}
+.stat.red strong{color:var(--red)}
+
+.notice{font-size:.82rem;color:var(--muted);line-height:1.4;margin:8px 0 0}
+.status-pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:600;background:#e8f0f6;color:var(--navy)}
+.status-pill.ok{background:var(--green-bg);color:var(--green)}
+.status-pill.warn{background:var(--amber-bg);color:var(--amber)}
+
+#mapWrap{position:relative}
+#map{height:430px;border-radius:11px;background:#e9eff3;border:1px solid var(--line);z-index:1}
+.map-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.77rem;color:var(--muted);margin-top:9px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+
+.custom-marker{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:750;font-size:12px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.m-pending{background:#23658a}
+.m-done{background:#167a4d}
+.m-faja{background:#a62924}
+.m-user{background:#0f172a;width:18px;height:18px;border:3px solid #38bdf8;box-shadow:0 0 0 4px rgba(56,189,248,.3)}
+
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{background:#edf2f6;color:#2c4454;border-radius:999px;padding:6px 11px;font-size:.8rem;font-weight:600;cursor:pointer;border:1px solid transparent}
+.chip.active{background:var(--navy);color:#fff}
+
+.destination{border:1px solid var(--line);border-left:5px solid var(--blue);border-radius:12px;padding:13px;margin-top:11px;display:grid;gap:10px;background:#fff;transition:box-shadow .15s}
+.destination:hover{box-shadow:0 3px 12px rgba(20,50,70,.07)}
+.destination.is-done{border-left-color:var(--green);background:#fafdfb}
+.destination.is-faja{border-left-color:var(--red)}
+.desttop{display:flex;align-items:flex-start;gap:10px}
+.num{background:#e6eff5;color:var(--navy);font-weight:800;border-radius:8px;min-width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:.95rem}
+.destination.is-done .num{background:var(--green-bg);color:var(--green)}
+.destination.is-faja .num{background:var(--red-bg);color:var(--red)}
+.destname{font-weight:750;font-size:.98rem;color:#142836}
+.muted{color:var(--muted);font-size:.82rem}
+.metrics{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px}
+.metric{background:#f1f5f8;border:1px solid #e1e8ed;color:#264052;padding:3px 8px;border-radius:6px;font-size:.77rem;font-weight:600}
+.metric.real{background:#e7f4fb;border-color:#c6e2f2;color:#125175}
+.tags{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.tag{font-size:.72rem;font-weight:700;padding:4px 8px;border-radius:999px;background:var(--amber-bg);color:var(--amber);white-space:nowrap}
+.tag.done{background:var(--green-bg);color:var(--green)}
+.tag.acta{background:#e8f0f9;color:#1a4f8b}
+.tag.faja{background:var(--red-bg);color:var(--red)}
+
+.record-box{background:#f7fafc;border:1px solid #e4ebf0;border-radius:10px;padding:10px;display:grid;gap:9px}
+.checks{display:flex;gap:16px;flex-wrap:wrap}
+.checks label{font-weight:600;font-size:.84rem;margin:0;display:flex;gap:7px;align-items:center;cursor:pointer}
+.checks input{width:17px;height:17px;margin:0;cursor:pointer}
+.extra-fields{display:grid;grid-template-columns:180px 1fr;gap:10px;align-items:start}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions button{padding:7px 10px;font-size:.8rem}
+
+.print-only{display:none}
+.empty{text-align:center;padding:24px 12px;color:var(--muted);background:#f8fafc;border:1px dashed #cbd6de;border-radius:10px;margin-top:10px}
+footer{max-width:1180px;margin:0 auto;padding:0 16px 26px;color:var(--muted);font-size:.78rem;text-align:center}
+
+/* Modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,30,45,.52);display:none;align-items:center;justify-content:center;padding:16px;z-index:1000}
+.modal-backdrop.open{display:flex}
+.modal{background:#fff;border-radius:14px;max-width:440px;width:100%;padding:20px;box-shadow:0 15px 40px rgba(0,0,0,.22)}
+.modal h3{margin:0 0 8px;color:var(--navy);font-size:1.08rem}
+.modal p{margin:0 0 16px;color:#3d5362;font-size:.9rem;line-height:1.45}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+
+/* Suggest list */
+.suggest-box{margin-top:8px;border:1px solid #cfe0ec;border-radius:9px;background:#f7fbfe;padding:8px;display:none}
+.suggest-item{padding:7px 9px;border-radius:7px;cursor:pointer;font-size:.84rem;border-bottom:1px solid #e6eff5}
+.suggest-item:last-child{border-bottom:0}
+.suggest-item:hover{background:#e6f2fa}
+
+@media(max-width:920px){
+  .grid-top{grid-template-columns:1fr}
+  #map{height:350px}
+}
+@media(max-width:620px){
+  main{padding:10px}
+  .panel{padding:13px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .field.small{flex:1 1 100%}
+  .extra-fields{grid-template-columns:1fr}
+  .desttop{flex-wrap:wrap}
+}
+
+@media print{
+  body{background:#fff;font-size:12px}
+  header{background:#fff!important;color:#111;border-bottom:2px solid #173b57;box-shadow:none;padding:10px 0}
+  header p,.badge-save,.no-print,button,.btn-label,.actions,.filters,#addPanel,#exportPanel,.suggest-box,#mapWrap .map-legend{display:none!important}
+  main{padding:10px 0;display:block}
+  .grid-top{display:block}
+  .panel{border:0;box-shadow:none;padding:8px 0;margin-bottom:10px;break-inside:avoid}
+  #map{height:240px!important;margin-bottom:10px}
+  .print-only{display:block!important}
+  .destination{break-inside:avoid;border:1px solid #ccc;padding:9px;margin-top:8px}
+  .record-box{background:#fff;border:0;padding:4px 0}
+  input[type="text"],textarea{border:0;padding:2px 0;background:transparent}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-row">
+    <div>
+      <h1>Gestión Operativa de Recorridos</h1>
+      <p>Mapa interactivo, rutas reales a pie o en vehículo, ordenamiento inteligente y registro de actas y clausuras.</p>
+    </div>
+    <span class="badge-save" id="saveStatus">● Guardado automático activo</span>
+  </div>
+</header>
+
+<main>
+  <div class="grid-top">
+    <div style="display:grid;gap:14px">
+      <section class="panel">
+        <h2>1. Jornada y configuración</h2>
+        <div class="row">
+          <div class="field">
+            <label for="routeName">Nombre del recorrido / operativo</label>
+            <input id="routeName" placeholder="Ej. Inspecciones zona centro - Turno mañana">
+          </div>
+          <div class="field small">
+            <label for="mode">Modalidad de ruta</label>
+            <select id="mode">
+              <option value="driving">En vehículo</option>
+              <option value="walking">A pie</option>
+            </select>
+          </div>
+          <div class="field small">
+            <label for="sortMetric">Criterio de orden</label>
+            <select id="sortMetric">
+              <option value="duration">Menor tiempo</option>
+              <option value="distance">Menor distancia</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="row no-print" style="margin-top:10px">
+          <button id="locBtn" class="secondary">📍 Usar mi ubicación actual</button>
+          <button id="watchGpsBtn" class="secondary" title="Actualiza tu posición automáticamente mientras te movés">🛰️ Seguir mi traslado: OFF</button>
+          <button id="calcRouteBtn" class="secondary">🛣️ Calcular ruta real</button>
+          <button id="sortBtn">⚡ Ordenar pendientes</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><strong id="total">0</strong><span>Destinos</span></div>
+          <div class="stat green"><strong id="done">0</strong><span>Gestionados</span></div>
+          <div class="stat amber"><strong id="pending">0</strong><span>Pendientes</span></div>
+          <div class="stat red"><strong id="fajasCount">0</strong><span>Actas / Fajas</span></div>
+        </div>
+        <div class="stats" style="grid-template-columns:repeat(2,1fr);margin-top:8px">
+          <div class="stat"><strong id="totalDist">—</strong><span>Distancia total de ruta</span></div>
+          <div class="stat"><strong id="totalTime">—</strong><span>Tiempo estimado total</span></div>
+        </div>
+        <p class="notice" id="locationInfo">Ubicación inicial no obtenida. Podés usar GPS o hacer clic derecho / mantener pulsado en el mapa para fijar tu punto de partida.</p>
+      </section>
+
+      <section class="panel" id="addPanel">
+        <h2>2. Agregar destino geolocalizado</h2>
+        <div class="row">
+          <div class="field">
+            <label for="address">Dirección (calle, número, localidad)</label>
+            <input id="address" placeholder="Ej. Belgrano 450, Salta">
+          </div>
+          <div class="field">
+            <label for="reference">Identificación / comercio / expediente</label>
+            <input id="reference" placeholder="Ej. Local 12 - Exp. 452/26">
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div class="field small">
+            <label for="cityHint">Provincia / País por defecto</label>
+            <input id="cityHint" value="Salta, Argentina">
+          </div>
+          <button id="addBtn">＋ Geolocalizar y agregar</button>
+          <button id="pickMapBtn" class="secondary" title="Hacé clic en el mapa para elegir ubicación">🎯 Elegir en mapa</button>
+        </div>
+        <div id="suggestBox" class="suggest-box"></div>
+        <p class="notice" id="addInfo">Las direcciones se geolocalizan automáticamente con OpenStreetMap Nominatim (requiere Internet). Si hay varias coincidencias, te las mostramos para elegir.</p>
+      </section>
+    </div>
+
+    <section class="panel" id="mapWrap">
+      <div class="row-between" style="margin-bottom:8px">
+        <h2 style="margin:0">Mapa operativo y trazado real</h2>
+        <span class="status-pill" id="routeSourcePill">Sin ruta calculada</span>
+      </div>
+      <div id="map"></div>
+      <div class="map-legend">
+        <span><i class="dot" style="background:#0f172a;border:2px solid #38bdf8"></i>Inicio / GPS</span>
+        <span><i class="dot" style="background:#23658a"></i>Pendiente</span>
+        <span><i class="dot" style="background:#167a4d"></i>Gestionado</span>
+        <span><i class="dot" style="background:#a62924"></i>Con faja de clausura</span>
+      </div>
+      <p class="notice" id="mapTip">Tip: hacé clic derecho en cualquier punto del mapa para fijar el <b>Punto de partida</b> manualmente si estás probando desde escritorio.</p>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="row-between">
+      <h2 style="margin:0">3. Hoja de ruta y registro de actuaciones</h2>
+      <div class="actions no-print">
+        <button id="recalcPendingBtn" class="secondary">↻ Recalcular pendientes</button>
+        <button id="saveBtn" class="success">💾 Guardar ahora</button>
+        <button id="clearDoneBtn" class="danger">Limpiar gestionados</button>
+      </div>
+    </div>
+
+    <div class="filters no-print" id="filters">
+      <span class="chip active" data-filter="all">Todos</span>
+      <span class="chip" data-filter="pending">Pendientes</span>
+      <span class="chip" data-filter="done">Gestionados</span>
+      <span class="chip" data-filter="acta">Con acta</span>
+      <span class="chip" data-filter="faja">Clausurados / Faja</span>
+    </div>
+
+    <p class="print-only muted" id="printMeta"></p>
+    <div id="destinations"><div class="empty">Todavía no agregaste destinos a la hoja de ruta.</div></div>
+  </section>
+
+  <section class="panel" id="exportPanel">
+    <h2>4. Exportar y respaldar</h2>
+    <div class="row">
+      <button id="xlsxBtn" class="success">📊 Exportar Excel (.xlsx)</button>
+      <button id="csvBtn" class="secondary">📄 Exportar CSV</button>
+      <button id="pdfBtn" class="secondary">📕 Exportar PDF / Imprimir</button>
+      <button id="jsonBtn" class="secondary">🗂 Copia JSON</button>
+      <label class="btn-label secondary">📥 Importar JSON
+        <input id="importFile" type="file" accept=".json,application/json" style="display:none">
+      </label>
+    </div>
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+      <label for="gmapsImportInput">Importar destinos desde enlace de Google Maps (ruta con múltiples paradas, coordenadas o lugar)</label>
+      <div class="row">
+        <div class="field grow">
+          <input id="gmapsImportInput" placeholder="Pegá acá un enlace de ruta o lugar de Google Maps (ej. https://www.google.com/maps/dir/Dir1/Dir2/Dir3/...)">
+        </div>
+        <button id="importGmapsLinkBtn">🔗 Importar enlace de Maps</button>
+        <label class="btn-label secondary">🗺️ Importar KML / CSV
+          <input id="importKmlCsvFile" type="file" accept=".kml,.kmz,.csv,.geojson,.json,application/json" style="display:none">
+        </label>
+      </div>
+      <p class="notice" id="gmapsImportInfo">Soporta enlaces completos de rutas (<code>/maps/dir/...</code>), coordenadas (<code>@lat,lon</code>) y nombres de lugares (<code>/maps/place/...</code>), además de archivos KML o CSV.</p>
+      <div id="shortLinkHelper" style="display:none;margin-top:8px;padding:10px;border:1px solid #f0c36d;background:#fff9eb;border-radius:9px">
+        <div style="font-size:.82rem;font-weight:650;color:#7a4f06;margin-bottom:6px">El navegador bloqueó leer la redirección del enlace corto por seguridad (CORS). Podés abrirlo en una pestaña y pegar acá la URL final o el texto/coordenadas:</div>
+        <div class="row">
+          <button type="button" class="secondary" id="openShortTabBtn">↗ Abrir enlace en pestaña</button>
+          <div class="field grow">
+            <input id="expandedUrlInput" placeholder="Pegá acá la URL larga o coordenadas/dirección...">
+          </div>
+          <button type="button" id="processExpandedUrlBtn">Cargar URL pegada</button>
+        </div>
+      </div>
+      <div id="bulkPasteBox" style="margin-top:10px;padding:10px;border:1px solid #dce4e9;background:#f8fafc;border-radius:9px">
+        <label for="bulkAddressesInput" style="margin-bottom:4px">Cargar varias direcciones o coordenadas de una vez (una por línea)</label>
+        <textarea id="bulkAddressesInput" placeholder="Ej.:&#10;Av. Uruguay 460, Salta&#10;Urquiza 118, Salta&#10;Santiago del Estero 282, Salta"></textarea>
+        <div class="row" style="margin-top:8px">
+          <button type="button" class="secondary" id="importBulkBtn">📋 Cargar direcciones en lote</button>
+          <span class="notice" id="bulkStatus" style="margin:0">Útil para listas compartidas de Google Maps o planillas rápidas.</span>
+        </div>
+      </div>
+    </div>
+    <p class="notice">El guardado persistente almacena tus recorridos, actas, clausuras, observaciones y punto de partida en este navegador. Exportá una copia JSON periódicamente como respaldo.</p>
+  </section>
+</main>
+
+<footer>Herramienta operativa local · Mapas y geocodificación: OpenStreetMap / Nominatim · Enrutamiento real: OSRM.</footer>
+
+<!-- Modal de confirmación para reorganizar pendientes -->
+<div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal">
+    <h3 id="modalTitle">¿Reorganizar destinos pendientes?</h3>
+    <p id="modalText">Cambiaste el orden manualmente. ¿Querés recalcular automáticamente el orden y los tiempos reales del resto de los destinos pendientes?</p>
+    <div class="modal-actions">
+      <button class="secondary" id="modalNo">No, mantener mi orden</button>
+      <button id="modalYes">Sí, reorganizar pendientes</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+
+<script>
+const $ = id => document.getElementById(id);
+const STORAGE_KEY = 'recorridos_operativo_v2';
+
+let state = loadState();
+let currentFilter = 'all';
+let map = null, markersLayer = null, routeLayer = null;
+let pickMapMode = false;
+let modalCallback = null;
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      return {
+        routeName: parsed.routeName || '',
+        mode: parsed.mode || 'driving',
+        sortMetric: parsed.sortMetric || 'duration',
+        cityHint: parsed.cityHint || 'Salta, Argentina',
+        userPos: parsed.userPos || null,
+        places: Array.isArray(parsed.places) ? parsed.places : [],
+        routeGeo: parsed.routeGeo || null,
+        routeSource: parsed.routeSource || ''
+      };
+    }
+    // Migración desde v1 si existe
+    const oldPlaces = JSON.parse(localStorage.getItem('route_places_v1') || '[]');
+    if(oldPlaces.length){
+      return {
+        routeName: localStorage.getItem('route_name_v1') || '',
+        mode: localStorage.getItem('route_mode_v1') || 'driving',
+        sortMetric: 'duration',
+        cityHint: 'Salta, Argentina',
+        userPos: null,
+        places: oldPlaces.map(p => ({...p, actaNum: '', updatedAt: ''})),
+        routeGeo: null,
+        routeSource: ''
+      };
+    }
+  }catch(e){}
+  return {routeName:'',mode:'driving',sortMetric:'duration',cityHint:'Salta, Argentina',userPos:null,places:[],routeGeo:null,routeSource:''};
+}
+
+function persist(showSaved=true){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if(showSaved){
+    const badge = $('saveStatus');
+    const now = new Date();
+    badge.textContent = `● Guardado ${now.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}`;
+  }
+  render();
+}
+
+function esc(s){
+  return String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function fmtDist(meters){
+  if(meters == null || isNaN(meters)) return '—';
+  return meters >= 1000 ? (meters/1000).toFixed(2) + ' km' : Math.round(meters) + ' m';
+}
+
+function fmtTime(seconds){
+  if(seconds == null || isNaN(seconds)) return '—';
+  const mins = Math.max(1, Math.round(seconds/60));
+  if(mins < 60) return `${mins} min`;
+  const h = Math.floor(mins/60), m = mins%60;
+  return `${h} h ${m} min`;
+}
+
+function havMeters(a,b){
+  const R = 6371000, rad = x => x * Math.PI / 180;
+  const d1 = rad(b.lat - a.lat), d2 = rad(b.lon - a.lon);
+  const x = Math.sin(d1/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(d2/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+function askConfirm(title, text, onConfirm){
+  $('modalTitle').textContent = title;
+  $('modalText').textContent = text;
+  $('confirmModal').classList.add('open');
+  modalCallback = onConfirm;
+}
+$('modalYes').onclick = () => {
+  $('confirmModal').classList.remove('open');
+  const cb = modalCallback; modalCallback = null;
+  if(cb) cb(true);
+};
+$('modalNo').onclick = () => {
+  $('confirmModal').classList.remove('open');
+  const cb = modalCallback; modalCallback = null;
+  if(cb) cb(false);
+};
+
+/* --- Inicialización de controles --- */
+$('routeName').value = state.routeName;
+$('mode').value = state.mode;
+$('sortMetric').value = state.sortMetric;
+$('cityHint').value = state.cityHint;
+
+$('routeName').addEventListener('input', () => { state.routeName = $('routeName').value; persist(); });
+$('cityHint').addEventListener('input', () => { state.cityHint = $('cityHint').value; persist(false); });
+$('mode').addEventListener('change', () => {
+  state.mode = $('mode').value;
+  state.routeGeo = null;
+  state.routeSource = '';
+  state.places.forEach(p => { p.distanceM = null; p.durationS = null; p.estimateType = ''; });
+  persist();
+  if(state.places.length) calculateRealRoute();
+});
+$('sortMetric').addEventListener('change', () => { state.sortMetric = $('sortMetric').value; persist(); });
+
+$('filters').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if(!chip) return;
+  currentFilter = chip.dataset.filter;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c === chip));
+  render();
+});
+
+/* --- Mapa Leaflet --- */
+function initMap(){
+  if(typeof L === 'undefined'){
+    $('map').innerHTML = '<div style="padding:20px;color:#5c707e;text-align:center">No se pudo cargar el mapa (verificá conexión a Internet).</div>';
+    return;
+  }
+  const center = state.userPos ? [state.userPos.lat, state.userPos.lon] : [-24.7859, -65.4117];
+  map = L.map('map').setView(center, 13);
+  const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, OpenStreetMap contributors',
+    maxZoom: 19
+  });
+  const esriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; OpenStreetMap contributors',
+    maxZoom: 19
+  });
+  const osmDirect = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap',
+    maxZoom: 19,
+    referrerPolicy: 'strict-origin-when-cross-origin'
+  });
+
+  esriStreet.addTo(map);
+  L.control.layers({
+    'Calles (Esri / OSM)': esriStreet,
+    'Relieve y calles': esriTopo,
+    'OSM directo': osmDirect
+  }, null, {position: 'topright'}).addTo(map);
+  setTimeout(() => { if(map) map.invalidateSize(); }, 250);
+  markersLayer = L.layerGroup().addTo(map);
+  routeLayer = L.layerGroup().addTo(map);
+
+  map.on('click', async e => {
+    if(!pickMapMode) return;
+    pickMapMode = false;
+    $('pickMapBtn').textContent = '🎯 Elegir en mapa';
+    $('pickMapBtn').classList.remove('warning');
+    const {lat, lng} = e.latlng;
+    $('addInfo').textContent = 'Buscando dirección del punto seleccionado...';
+    const rev = await reverseGeocode(lat, lng);
+    addPlaceObject({
+      address: rev || `Coord: ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+      reference: $('reference').value.trim(),
+      lat, lon: lng
+    });
+    $('reference').value = '';
+    $('addInfo').textContent = 'Destino agregado desde el mapa.';
+  });
+
+  map.on('contextmenu', e => {
+    state.userPos = {lat: e.latlng.lat, lon: e.latlng.lng, label: 'Punto fijado en mapa'};
+    updateLocationInfo();
+    persist();
+    if(state.places.length) calculateRealRoute();
+  });
+
+  drawMap();
+}
+
+function drawMap(){
+  if(!map || !markersLayer || !routeLayer) return;
+  markersLayer.clearLayers();
+  routeLayer.clearLayers();
+
+  const bounds = [];
+
+  if(state.userPos){
+    const icon = L.divIcon({className:'', html:'<div class="custom-marker m-user"></div>', iconSize:[18,18], iconAnchor:[9,9]});
+    L.marker([state.userPos.lat, state.userPos.lon], {icon}).addTo(markersLayer)
+      .bindPopup(`<b>Punto de partida</b><br>${esc(state.userPos.label || 'Ubicación actual')}`);
+    bounds.push([state.userPos.lat, state.userPos.lon]);
+  }
+
+  state.places.forEach((p, i) => {
+    if(p.lat == null || p.lon == null) return;
+    const cls = p.faja ? 'm-faja' : (p.done ? 'm-done' : 'm-pending');
+    const icon = L.divIcon({
+      className:'',
+      html:`<div class="custom-marker ${cls}">${i+1}</div>`,
+      iconSize:[28,28],
+      iconAnchor:[14,14]
+    });
+    const statusTxt = p.done ? 'Gestionado' : 'Pendiente';
+    const extraTxt = `${p.acta?' · Acta':''}${p.faja?' · Clausura':''}`;
+    L.marker([p.lat, p.lon], {icon}).addTo(markersLayer)
+      .bindPopup(`<b>${i+1}. ${esc(p.reference || p.address)}</b><br>${esc(p.address)}<br><small>${statusTxt}${extraTxt}</small>${p.distanceM?`<br><small>${fmtDist(p.distanceM)} · ${fmtTime(p.durationS)}</small>`:''}`);
+    bounds.push([p.lat, p.lon]);
+  });
+
+  if(state.routeGeo && state.routeGeo.coordinates && state.routeGeo.coordinates.length){
+    const latlngs = state.routeGeo.coordinates.map(c => [c[1], c[0]]);
+    L.polyline(latlngs, {
+      color: state.mode === 'walking' ? '#167a4d' : '#1d4ed8',
+      weight: 5,
+      opacity: 0.85,
+      dashArray: state.mode === 'walking' ? '8, 8' : null
+    }).addTo(routeLayer);
+  } else if(bounds.length >= 2){
+    const pts = [];
+    if(state.userPos) pts.push([state.userPos.lat, state.userPos.lon]);
+    state.places.filter(p => !p.done && p.lat != null).forEach(p => pts.push([p.lat, p.lon]));
+    if(pts.length >= 2){
+      L.polyline(pts, {color:'#64748b', weight:3, opacity:0.55, dashArray:'5, 7'}).addTo(routeLayer);
+    }
+  }
+
+  if(bounds.length){
+    map.fitBounds(bounds, {padding:[32,32], maxZoom:15});
+  }
+
+  const pill = $('routeSourcePill');
+  if(state.routeSource === 'OSRM'){
+    pill.textContent = `Ruta real (${state.mode==='walking'?'a pie':'vehículo'})`;
+    pill.className = 'status-pill ok';
+  } else if(state.routeSource === 'EST'){
+    pill.textContent = 'Estimación aproximada';
+    pill.className = 'status-pill warn';
+  } else {
+    pill.textContent = 'Sin ruta calculada';
+    pill.className = 'status-pill';
+  }
+}
+
+/* --- Ubicación GPS --- */
+function updateLocationInfo(){
+  if(state.userPos){
+    $('locationInfo').textContent = `Inicio fijado: ${state.userPos.label || 'GPS'} (${state.userPos.lat.toFixed(5)}, ${state.userPos.lon.toFixed(5)}).`;
+  } else {
+    $('locationInfo').textContent = 'Ubicación inicial no obtenida. Podés usar GPS o hacer clic derecho en el mapa para fijar tu punto de partida.';
+  }
+}
+
+async function checkGeoPermissionState(){
+  if(navigator.permissions && navigator.permissions.query){
+    try{
+      const st = await navigator.permissions.query({name: 'geolocation'});
+      return st.state; // 'granted' | 'prompt' | 'denied'
+    }catch{}
+  }
+  return 'unknown';
+}
+
+function showGpsHelpPanel(reasonText){
+  let box = $('gpsHelpBox');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'gpsHelpBox';
+    box.style.cssText = 'margin-top:8px;padding:10px;border:1px solid #f0c36d;background:#fff9eb;border-radius:9px;font-size:.82rem;color:#5c3d04';
+    $('locationInfo').insertAdjacentElement('afterend', box);
+  }
+  const isLocalFile = location.protocol === 'file:';
+  box.innerHTML = `
+    <div style="font-weight:700;margin-bottom:4px">⚠️ ${esc(reasonText)}</div>
+    <div style="line-height:1.4">
+      ${isLocalFile
+        ? 'Estás abriendo el archivo desde <b>file://</b> (almacenamiento local). En algunos celulares Chrome bloquea o recuerda el permiso de ubicación en archivos locales. Si lo abrís desde un servidor local o <b>https://</b>, Chrome muestra el cartel de <i>Permitir ubicación</i> directamente.'
+        : 'Aunque Chrome tenga permiso general, revisá en Chrome: <b>Configuración → Permisos del sitio → Ubicación</b> (y asegurá que no esté bloqueado para este sitio/archivo).'
+      }
+      <br>También podés fijar tu inicio tocando el mapa (con <b>🎯 Elegir en mapa</b> o clic derecho en PC) o pegando tus coordenadas <code>lat,lon</code> acá:
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div class="field grow"><input id="manualStartCoord" placeholder="Ej. -24.7859, -65.4117"></div>
+      <button type="button" class="secondary" id="setManualStartBtn">Fijar inicio</button>
+    </div>
+  `;
+  $('setManualStartBtn').onclick = () => {
+    const val = ($('manualStartCoord').value || '').trim();
+    const m = val.match(/^(-?\d{1,2}\.\d{2,}),\s*(-?\d{1,3}\.\d{2,})$/);
+    if(!m){ alert('Ingresá coordenadas válidas, por ejemplo: -24.7859, -65.4117'); return; }
+    state.userPos = {lat: +m[1], lon: +m[2], label: 'Inicio manual'};
+    box.remove();
+    updateLocationInfo();
+    persist();
+    if(state.places.length) calculateRealRoute();
+  };
+}
+
+$('locBtn').onclick = async () => {
+  if(!navigator.geolocation){
+    alert('Este navegador no permite geolocalización GPS.');
+    return;
+  }
+  if(!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1'){
+    showGpsHelpPanel('El navegador bloquea el GPS porque la página no está en HTTPS.');
+    return;
+  }
+  const permState = await checkGeoPermissionState();
+  if(permState === 'denied'){
+    showGpsHelpPanel('El permiso de ubicación está bloqueado en el navegador para este origen.');
+    return;
+  }
+
+  $('locBtn').disabled = true;
+  $('locBtn').textContent = 'Solicitando GPS...';
+  navigator.geolocation.getCurrentPosition(pos => {
+    const hb = $('gpsHelpBox');
+    if(hb) hb.remove();
+    state.userPos = {lat: pos.coords.latitude, lon: pos.coords.longitude, label: 'GPS actual'};
+    $('locBtn').disabled = false;
+    $('locBtn').textContent = '📍 Usar mi ubicación actual';
+    updateLocationInfo();
+    persist();
+    if(state.places.length) calculateRealRoute();
+  }, err => {
+    $('locBtn').disabled = false;
+    $('locBtn').textContent = '📍 Usar mi ubicación actual';
+    let msg = 'No se pudo obtener la ubicación GPS.';
+    if(err && err.code === 1) msg = 'Permiso de ubicación denegado o bloqueado por el navegador.';
+    else if(err && err.code === 2) msg = 'Señal GPS no disponible en este momento.';
+    else if(err && err.code === 3) msg = 'Se agotó el tiempo esperando el GPS.';
+    showGpsHelpPanel(msg);
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:0});
+};
+
+/* --- Geocodificación Nominatim --- */
+async function geocodeSearch(query){
+  const hint = $('cityHint').value.trim();
+  const q = hint ? `${query}, ${hint}` : query;
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=4&addressdetails=1&q=${encodeURIComponent(q)}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('Error al consultar servicio de direcciones.');
+  return await r.json();
+}
+
+async function reverseGeocode(lat, lon){
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`);
+    if(!r.ok) return null;
+    const d = await r.json();
+    return d.display_name ? d.display_name.split(',').slice(0,3).join(',') : null;
+  }catch{ return null; }
+}
+
+function addPlaceObject({address, reference, lat, lon}){
+  state.places.push({
+    id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())),
+    address, reference, lat, lon,
+    done: false, acta: false, actaNum: '', faja: false, notes: '',
+    distanceM: null, durationS: null, estimateType: '',
+    createdAt: new Date().toISOString(),
+    updatedAt: ''
+  });
+  state.routeGeo = null;
+  persist();
+}
+
+$('addBtn').onclick = async () => {
+  const address = $('address').value.trim();
+  if(!address){ alert('Ingresá una dirección.'); return; }
+  const btn = $('addBtn');
+  const box = $('suggestBox');
+  box.style.display = 'none';
+  box.innerHTML = '';
+  btn.disabled = true;
+  btn.textContent = 'Buscando...';
+  try{
+    const results = await geocodeSearch(address);
+    if(!results.length){
+      alert('No encontramos esa dirección. Probá incluir calle, número y localidad.');
+      return;
+    }
+    if(results.length === 1){
+      const g = results[0];
+      addPlaceObject({address, reference: $('reference').value.trim(), lat:+g.lat, lon:+g.lon});
+      $('address').value = '';
+      $('reference').value = '';
+      $('addInfo').textContent = `Agregado: ${g.display_name}`;
+    } else {
+      box.style.display = 'block';
+      box.innerHTML = `<div style="font-size:.78rem;font-weight:700;color:#173b57;margin-bottom:5px">Se encontraron ${results.length} coincidencias. Elegí la correcta:</div>` +
+        results.map((g, idx) => `<div class="suggest-item" data-idx="${idx}">${esc(g.display_name)}</div>`).join('');
+      box.querySelectorAll('.suggest-item').forEach(el => {
+        el.onclick = () => {
+          const g = results[+el.dataset.idx];
+          addPlaceObject({address: $('address').value.trim(), reference: $('reference').value.trim(), lat:+g.lat, lon:+g.lon});
+          $('address').value = '';
+          $('reference').value = '';
+          box.style.display = 'none';
+          $('addInfo').textContent = 'Destino geolocalizado y agregado.';
+        };
+      });
+    }
+  }catch(e){
+    alert(e.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = '＋ Geolocalizar y agregar';
+  }
+};
+
+$('pickMapBtn').onclick = () => {
+  pickMapMode = !pickMapMode;
+  $('pickMapBtn').textContent = pickMapMode ? '✕ Cancelar clic en mapa' : '🎯 Elegir en mapa';
+  $('pickMapBtn').classList.toggle('warning', pickMapMode);
+  $('addInfo').textContent = pickMapMode ? 'Hacé clic en el mapa en la ubicación exacta del destino.' : 'Modo selección en mapa cancelado.';
+};
+
+/* --- Rutas reales OSRM y fallback --- */
+function osrmProfile(){
+  return state.mode === 'walking' ? 'foot' : 'driving';
+}
+
+function getActiveRoutePoints(){
+  const pending = state.places.filter(p => !p.done && p.lat != null && p.lon != null);
+  const pts = [];
+  if(state.userPos) pts.push({type:'start', lat:state.userPos.lat, lon:state.userPos.lon});
+  pending.forEach(p => pts.push({type:'place', ref:p, lat:p.lat, lon:p.lon}));
+  return {pts, pending};
+}
+
+async function calculateRealRoute(){
+  const {pts, pending} = getActiveRoutePoints();
+  if(pts.length < 2){
+    state.routeGeo = null;
+    state.routeSource = '';
+    persist(false);
+    return;
+  }
+  const coordsStr = pts.map(p => `${p.lon},${p.lat}`).join(';');
+  const url = `https://router.project-osrm.org/route/v1/${osrmProfile()}/${coordsStr}?overview=full&geometries=geojson&steps=false`;
+  $('routeSourcePill').textContent = 'Calculando...';
+  try{
+    const r = await fetch(url);
+    if(!r.ok) throw new Error('OSRM no disponible');
+    const data = await r.json();
+    if(data.code !== 'Ok' || !data.routes || !data.routes.length) throw new Error('Sin ruta');
+    const route = data.routes[0];
+    state.routeGeo = route.geometry;
+    state.routeSource = 'OSRM';
+
+    // Resetear métricas de pendientes
+    pending.forEach(p => { p.distanceM = null; p.durationS = null; p.estimateType = 'OSRM'; });
+    const hasStart = !!state.userPos;
+    route.legs.forEach((leg, idx) => {
+      const target = hasStart ? pending[idx] : pending[idx+1];
+      if(target){
+        target.distanceM = leg.distance;
+        target.durationS = leg.duration;
+        target.estimateType = 'OSRM';
+      }
+    });
+    persist();
+  }catch(err){
+    // Fallback Haversine si no hay respuesta de OSRM
+    state.routeGeo = null;
+    state.routeSource = 'EST';
+    const speedMps = state.mode === 'walking' ? 1.25 : 7.0; // ~4.5 km/h pie, ~25 km/h auto urbano
+    let prev = state.userPos || pending[0];
+    pending.forEach((p, idx) => {
+      if(!state.userPos && idx === 0){ p.distanceM = 0; p.durationS = 0; p.estimateType = 'EST'; return; }
+      const d = havMeters(prev, p) * 1.25; // factor vial aproximado
+      p.distanceM = d;
+      p.durationS = d / speedMps;
+      p.estimateType = 'EST';
+      prev = p;
+    });
+    persist();
+  }
+}
+
+$('calcRouteBtn').onclick = () => calculateRealRoute();
+
+/* --- Ordenamiento automático por tiempo o distancia real (OSRM Table) --- */
+async function optimizePending(autoOnly=false){
+  const pending = state.places.filter(p => !p.done && p.lat != null && p.lon != null);
+  if(pending.length < 2){
+    if(!autoOnly) alert('Necesitás al menos 2 destinos pendientes para ordenar.');
+    await calculateRealRoute();
+    return;
+  }
+  const hasStart = !!state.userPos;
+  const allPts = hasStart ? [{lat:state.userPos.lat, lon:state.userPos.lon}, ...pending] : [...pending];
+  const metric = state.sortMetric; // 'duration' o 'distance'
+  let ordered = [];
+
+  try{
+    const coordsStr = allPts.map(p => `${p.lon},${p.lat}`).join(';');
+    const url = `https://router.project-osrm.org/table/v1/${osrmProfile()}/${coordsStr}?annotations=duration,distance`;
+    const r = await fetch(url);
+    if(!r.ok) throw new Error('Tabla OSRM no disponible');
+    const data = await r.json();
+    if(data.code !== 'Ok') throw new Error('Error tabla');
+    const mat = metric === 'distance' ? data.distances : data.durations;
+
+    let currentIdx = 0;
+    const unvisited = new Set(pending.map((_, i) => hasStart ? i+1 : i));
+    if(!hasStart){
+      ordered.push(pending[0]);
+      unvisited.delete(0);
+    }
+    while(unvisited.size){
+      let bestIdx = null, bestVal = Infinity;
+      for(const u of unvisited){
+        const val = mat[currentIdx][u];
+        if(val != null && val < bestVal){ bestVal = val; bestIdx = u; }
+      }
+      if(bestIdx === null) bestIdx = [...unvisited][0];
+      unvisited.delete(bestIdx);
+      ordered.push(pending[hasStart ? bestIdx-1 : bestIdx]);
+      currentIdx = bestIdx;
+    }
+  }catch{
+    // Fallback greedy con distancia Haversine
+    let current = hasStart ? state.userPos : pending[0];
+    const remaining = hasStart ? [...pending] : pending.slice(1);
+    if(!hasStart) ordered.push(pending[0]);
+    while(remaining.length){
+      remaining.sort((a,b) => havMeters(current,a) - havMeters(current,b));
+      const next = remaining.shift();
+      ordered.push(next);
+      current = next;
+    }
+  }
+
+  const done = state.places.filter(p => p.done);
+  state.places = [...done, ...ordered];
+  persist();
+  await calculateRealRoute();
+}
+
+$('sortBtn').onclick = () => optimizePending(false);
+$('recalcPendingBtn').onclick = () => {
+  askConfirm(
+    'Recalcular destinos pendientes',
+    `¿Querés reordenar los destinos pendientes por ${state.sortMetric==='distance'?'menor distancia':'menor tiempo'} (${state.mode==='walking'?'a pie':'en vehículo'}) y actualizar la ruta real?`,
+    ok => { if(ok) optimizePending(true); }
+  );
+};
+
+/* --- Renderizado --- */
+function updateStats(){
+  const total = state.places.length;
+  const done = state.places.filter(p => p.done).length;
+  const pending = total - done;
+  const actasFajas = state.places.filter(p => p.acta || p.faja).length;
+  $('total').textContent = total;
+  $('done').textContent = done;
+  $('pending').textContent = pending;
+  $('fajasCount').textContent = actasFajas;
+
+  let tDist = 0, tDur = 0, hasMetrics = false;
+  state.places.forEach(p => {
+    if(!p.done && p.distanceM != null){
+      tDist += p.distanceM;
+      tDur += (p.durationS || 0);
+      hasMetrics = true;
+    }
+  });
+  $('totalDist').textContent = hasMetrics ? fmtDist(tDist) : '—';
+  $('totalTime').textContent = hasMetrics ? fmtTime(tDur) : '—';
+
+  $('printMeta').textContent = `Recorrido: ${state.routeName || 'Sin nombre'} | Modalidad: ${state.mode==='walking'?'A pie':'En vehículo'} | Destinos: ${total} (Gestionados: ${done}, Pendientes: ${pending}, Actas/Fajas: ${actasFajas}) | Impreso: ${new Date().toLocaleString('es-AR')}`;
+}
+
+function render(){
+  updateLocationInfo();
+  updateStats();
+  const root = $('destinations');
+
+  const visible = state.places.map((p, idx) => ({p, idx})).filter(({p}) => {
+    if(currentFilter === 'pending') return !p.done;
+    if(currentFilter === 'done') return p.done;
+    if(currentFilter === 'acta') return p.acta;
+    if(currentFilter === 'faja') return p.faja;
+    return true;
+  });
+
+  if(!visible.length){
+    root.innerHTML = `<div class="empty">${state.places.length ? 'No hay destinos que coincidan con el filtro seleccionado.' : 'Todavía no agregaste destinos a la hoja de ruta.'}</div>`;
+    drawMap();
+    return;
+  }
+
+  root.innerHTML = visible.map(({p, idx}) => {
+    const metricBadge = p.done
+      ? `<span class="metric">Visita cerrada</span>`
+      : (p.distanceM != null
+          ? `<span class="metric ${p.estimateType==='OSRM'?'real':''}">${p.estimateType==='OSRM'?'Ruta real':'Aprox.'}: ${fmtDist(p.distanceM)} · ${fmtTime(p.durationS)}</span>`
+          : `<span class="metric">Distancia pendiente</span>`);
+    return `
+    <article class="destination ${p.done?'is-done':''} ${p.faja?'is-faja':''}" data-id="${p.id}">
+      <div class="desttop">
+        <span class="num">${idx+1}</span>
+        <div class="grow">
+          <div class="destname">${esc(p.reference || p.address)}</div>
+          <div class="muted">${esc(p.address)}</div>
+          <div class="metrics">${metricBadge}${p.updatedAt?`<span class="metric">Act.: ${new Date(p.updatedAt).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</span>`:''}</div>
+        </div>
+        <div class="tags">
+          <span class="tag ${p.done?'done':''}">${p.done?'Gestionado':'Pendiente'}</span>
+          ${p.acta?`<span class="tag acta">Acta${p.actaNum?' #'+esc(p.actaNum):''}</span>`:''}
+          ${p.faja?`<span class="tag faja">Clausura / Faja</span>`:''}
+        </div>
+      </div>
+
+      <div class="record-box">
+        <div class="checks">
+          <label><input type="checkbox" data-field="done" ${p.done?'checked':''}> Gestionado</label>
+          <label><input type="checkbox" data-field="acta" ${p.acta?'checked':''}> Se labró acta</label>
+          <label><input type="checkbox" data-field="faja" ${p.faja?'checked':''}> Se colocó faja de clausura</label>
+        </div>
+        <div class="extra-fields">
+          <div>
+            <label>N° de Acta / Expediente</label>
+            <input type="text" data-field="actaNum" value="${esc(p.actaNum||'')}" placeholder="Ej. 2026-0412">
+          </div>
+          <div>
+            <label>Observaciones de la inspección</label>
+            <textarea data-field="notes" placeholder="Detalle de la actuación, responsable presente, motivo de clausura...">${esc(p.notes||'')}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="actions no-print">
+        <button class="secondary" data-action="setStart" ${p.lat==null||p.lon==null?'disabled':''}>🚩 Tomar como inicio</button>
+        <button class="secondary" data-action="up" ${idx===0?'disabled':''}>↑ Subir</button>
+        <button class="secondary" data-action="down" ${idx===state.places.length-1?'disabled':''}>↓ Bajar</button>
+        <button class="secondary" data-action="focus">🗺 Ver en mapa</button>
+        <button class="secondary" data-action="nav">🧭 Navegar GPS</button>
+        <button class="danger" data-action="delete">Eliminar</button>
+      </div>
+    </article>`;
+  }).join('');
+
+  root.querySelectorAll('.destination').forEach(card => {
+    const id = card.dataset.id;
+    card.querySelectorAll('[data-field]').forEach(el => {
+      const ev = (el.tagName === 'TEXTAREA' || el.type === 'text') ? 'change' : 'change';
+      el.addEventListener(ev, () => {
+        const p = state.places.find(x => x.id === id);
+        if(!p) return;
+        p[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;
+        p.updatedAt = new Date().toISOString();
+        persist();
+        if(el.dataset.field === 'done'){
+          askConfirm(
+            'Estado actualizado',
+            '¿Querés recalcular la ruta real con los destinos pendientes restantes?',
+            ok => { if(ok) calculateRealRoute(); }
+          );
+        }
+      });
+    });
+    card.querySelectorAll('[data-action]').forEach(btn => {
+      btn.addEventListener('click', () => handleAction(id, btn.dataset.action));
+    });
+  });
+
+  drawMap();
+}
+
+function handleAction(id, action){
+  const i = state.places.findIndex(p => p.id === id);
+  if(i < 0) return;
+  const p = state.places[i];
+
+  if(action === 'setStart'){
+    if(p.lat == null || p.lon == null) return;
+    state.userPos = {lat: p.lat, lon: p.lon, label: p.reference || p.address};
+    const hb = $('gpsHelpBox');
+    if(hb) hb.remove();
+    updateLocationInfo();
+    persist();
+    if(state.places.length) calculateRealRoute();
+    return;
+  }
+  if(action === 'delete'){
+    askConfirm('Eliminar destino', `¿Seguro que querés eliminar "${p.reference || p.address}"?`, ok => {
+      if(!ok) return;
+      state.places.splice(i, 1);
+      state.routeGeo = null;
+      persist();
+      if(state.places.length) calculateRealRoute();
+    });
+    return;
+  }
+  if(action === 'focus'){
+    if(map && p.lat != null && p.lon != null){
+      map.setView([p.lat, p.lon], 16, {animate:true});
+      document.getElementById('mapWrap').scrollIntoView({behavior:'smooth', block:'center'});
+    }
+    return;
+  }
+  if(action === 'nav'){
+    const origin = state.userPos ? `&origin=${state.userPos.lat},${state.userPos.lon}` : '';
+    const mode = state.mode === 'walking' ? 'walking' : 'driving';
+    window.open(`https://www.google.com/maps/dir/?api=1${origin}&destination=${p.lat},${p.lon}&travelmode=${mode}`, '_blank');
+    return;
+  }
+  const j = action === 'up' ? i - 1 : i + 1;
+  if(j < 0 || j >= state.places.length) return;
+  [state.places[i], state.places[j]] = [state.places[j], state.places[i]];
+  persist();
+
+  askConfirm(
+    'Orden modificado',
+    '¿Querés reorganizar automáticamente el resto de los destinos pendientes o recalcular la ruta real con este nuevo orden?',
+    ok => {
+      if(ok) optimizePending(true);
+      else calculateRealRoute();
+    }
+  );
+}
+
+$('saveBtn').onclick = () => {
+  persist(true);
+};
+
+$('clearDoneBtn').onclick = () => {
+  const doneCount = state.places.filter(p => p.done).length;
+  if(!doneCount){ alert('No hay destinos gestionados para limpiar.'); return; }
+  askConfirm('Limpiar gestionados', `¿Querés quitar los ${doneCount} destinos ya gestionados de la lista actual? (Te recomendamos exportar antes.)`, ok => {
+    if(!ok) return;
+    state.places = state.places.filter(p => !p.done);
+    state.routeGeo = null;
+    persist();
+    if(state.places.length) calculateRealRoute();
+  });
+};
+
+/* --- Exportaciones: Excel (.xlsx), CSV, PDF y JSON --- */
+function getExportRows(){
+  return state.places.map((p, i) => ({
+    Orden: i + 1,
+    Referencia: p.reference || '',
+    Direccion: p.address || '',
+    Estado: p.done ? 'Gestionado' : 'Pendiente',
+    Acta: p.acta ? 'Sí' : 'No',
+    Nro_Acta: p.actaNum || '',
+    Faja_Clausura: p.faja ? 'Sí' : 'No',
+    Observaciones: p.notes || '',
+    Distancia: p.distanceM != null ? fmtDist(p.distanceM) : '',
+    Tiempo_Estimado: p.durationS != null ? fmtTime(p.durationS) : '',
+    Latitud: p.lat ?? '',
+    Longitud: p.lon ?? ''
+  }));
+}
+
+function downloadBlob(name, content, type){
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(new Blob([content], {type}));
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+}
+
+$('xlsxBtn').onclick = () => {
+  if(!state.places.length){ alert('No hay destinos para exportar.'); return; }
+  if(typeof XLSX === 'undefined'){
+    alert('La librería Excel no pudo cargarse (verificá conexión). Exportando como CSV.');
+    $('csvBtn').click();
+    return;
+  }
+  const rows = getExportRows();
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Recorrido');
+  const slug = (state.routeName || 'recorrido').toLowerCase().replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'');
+  XLSX.writeFile(wb, `${slug}-${new Date().toISOString().slice(0,10)}.xlsx`);
+};
+
+$('csvBtn').onclick = () => {
+  if(!state.places.length){ alert('No hay destinos para exportar.'); return; }
+  const rows = getExportRows();
+  const cols = Object.keys(rows[0]);
+  const csv = [cols, ...rows.map(r => cols.map(c => r[c]))]
+    .map(r => r.map(v => `"${String(v??'').replace(/"/g,'""')}"`).join(';'))
+    .join('\r\n');
+  downloadBlob(`recorrido-${new Date().toISOString().slice(0,10)}.csv`, '﻿' + csv, 'text/csv;charset=utf-8');
+};
+
+$('pdfBtn').onclick = () => {
+  if(!state.places.length){ alert('No hay destinos para exportar.'); return; }
+  if(typeof window.jspdf !== 'undefined' && window.jspdf.jsPDF){
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+    doc.setFontSize(15);
+    doc.setTextColor(23, 59, 87);
+    doc.text(state.routeName || 'Hoja de Ruta y Registro de Actuaciones', 14, 15);
+    doc.setFontSize(9.5);
+    doc.setTextColor(90, 105, 118);
+    doc.text(`Modalidad: ${state.mode==='walking'?'A pie':'En vehículo'}   |   Destinos: ${state.places.length}   |   Gestionados: ${state.places.filter(p=>p.done).length}   |   Fecha: ${new Date().toLocaleString('es-AR')}`, 14, 21);
+
+    const body = state.places.map((p, i) => [
+      i+1,
+      p.reference || '—',
+      p.address,
+      p.done ? 'Gestionado' : 'Pendiente',
+      p.acta ? `Sí ${p.actaNum?'('+p.actaNum+')':''}` : 'No',
+      p.faja ? 'Sí' : 'No',
+      p.distanceM != null ? `${fmtDist(p.distanceM)} / ${fmtTime(p.durationS)}` : '—',
+      p.notes || ''
+    ]);
+
+    doc.autoTable({
+      startY: 26,
+      head: [['#', 'Referencia', 'Dirección', 'Estado', 'Acta', 'Faja', 'Dist. / Tiempo', 'Observaciones']],
+      body,
+      styles: {fontSize: 8.5, cellPadding: 2.5},
+      headStyles: {fillColor: [23, 59, 87], textColor: 255},
+      columnStyles: {
+        0: {cellWidth: 9},
+        1: {cellWidth: 32},
+        2: {cellWidth: 50},
+        3: {cellWidth: 22},
+        4: {cellWidth: 22},
+        5: {cellWidth: 13},
+        6: {cellWidth: 28},
+        7: {cellWidth: 'auto'}
+      }
+    });
+
+    const slug = (state.routeName || 'recorrido').toLowerCase().replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'');
+    doc.save(`${slug}-${new Date().toISOString().slice(0,10)}.pdf`);
+  } else {
+    window.print();
+  }
+};
+
+$('jsonBtn').onclick = () => {
+  downloadBlob(
+    `recorrido-backup-${new Date().toISOString().slice(0,10)}.json`,
+    JSON.stringify({...state, exportedAt: new Date().toISOString()}, null, 2),
+    'application/json'
+  );
+};
+
+$('importFile').onchange = async e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    if(!Array.isArray(data.places)) throw new Error();
+    state = {
+      routeName: data.routeName || data.name || '',
+      mode: data.mode || 'driving',
+      sortMetric: data.sortMetric || 'duration',
+      cityHint: data.cityHint || 'Salta, Argentina',
+      userPos: data.userPos || null,
+      places: data.places,
+      routeGeo: data.routeGeo || null,
+      routeSource: data.routeSource || ''
+    };
+    $('routeName').value = state.routeName;
+    $('mode').value = state.mode;
+    $('sortMetric').value = state.sortMetric;
+    $('cityHint').value = state.cityHint;
+    persist();
+    alert('Copia importada correctamente.');
+  }catch{
+    alert('El archivo no tiene un formato de copia JSON válido.');
+  }
+  e.target.value = '';
+};
+
+
+/* --- Importación desde Google Maps (enlaces y KML/CSV/GeoJSON) --- */
+async function resolveShortGoogleMapsUrl(urlStr){
+  // Intentar resolver redirección usando servicios públicos compatibles con CORS
+  const candidates = [
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(urlStr)}`,
+    `https://corsproxy.io/?${encodeURIComponent(urlStr)}`
+  ];
+  for(const endpoint of candidates){
+    try{
+      const r = await fetch(endpoint, {signal: AbortSignal.timeout(6000)});
+      if(!r.ok) continue;
+      const txt = await r.text();
+      // Buscar URL larga de Google Maps en canonical, og:url o redirecciones
+      const m1 = txt.match(/https?:\/\/(?:www\.)?google\.[a-z.]+\/maps\/[^"'\s<>]+/i);
+      if(m1 && m1[0] && (m1[0].includes('/maps/dir') || m1[0].includes('/maps/place') || m1[0].includes('@'))){
+        return m1[0].replace(/&amp;/g, '&');
+      }
+      const m2 = txt.match(/content="0;url=([^"]+)"/i);
+      if(m2 && m2[1]) return m2[1];
+    }catch{}
+  }
+  return null;
+}
+
+function parseGoogleMapsUrl(rawUrl){
+  const urlStr = String(rawUrl || '').trim();
+  if(!urlStr) return {items: [], warning: '', isShort: false};
+
+  if(/goo\.gl|maps\.app\.goo\.gl/i.test(urlStr) && !urlStr.includes('/maps/dir') && !urlStr.includes('/maps/place')){
+    return {
+      items: [],
+      isShort: true,
+      warning: 'Los enlaces cortos (maps.app.goo.gl) están bloqueados por CORS en el navegador. Abrí el enlace en una pestaña, copiá la URL completa de la barra de direcciones y pegala acá.'
+    };
+  }
+
+  let decoded = urlStr;
+  try{ decoded = decodeURIComponent(urlStr.replace(/\+/g, ' ')); }catch{}
+
+  const found = [];
+  const coordRegex = /(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/g;
+
+  // Caso 1: URL de ruta /maps/dir/Parada1/Parada2/... o parámetros waypoints=
+  const dirMatch = decoded.match(/\/maps\/dir\/?([^?#]*)/i);
+  if(dirMatch && dirMatch[1]){
+    const segments = dirMatch[1].split('/').map(s => s.trim()).filter(Boolean);
+    for(const seg of segments){
+      if(seg.startsWith('@') || seg.startsWith('data=') || seg.startsWith('!')) continue;
+      // Si el segmento tiene coordenadas lat,lon
+      const cm = seg.match(/^(-?\d{1,2}\.\d{2,}),\s*(-?\d{1,3}\.\d{2,})$/);
+      if(cm){
+        found.push({address: `Coord: ${cm[1]}, ${cm[2]}`, reference: '', lat: +cm[1], lon: +cm[2]});
+      } else {
+        // Limpiar prefijos tipo "123+Calle+Falsa" o "Calle+Falsa,+Salta"
+        const cleanAddr = seg.replace(/\+/g, ' ').replace(/\s+/g, ' ').trim();
+        if(cleanAddr) found.push({address: cleanAddr, reference: '', lat: null, lon: null});
+      }
+    }
+  }
+
+  // Caso 1b: Si hay paradas adicionales en query params (ej. waypoints=A|B|C o saddr/daddr)
+  try{
+    const u = new URL(urlStr.startsWith('http') ? urlStr : 'https://' + urlStr);
+    const wp = u.searchParams.get('waypoints');
+    if(wp){
+      for(const part of wp.split('|').map(s => s.trim()).filter(Boolean)){
+        const cm = part.match(/^(-?\d{1,2}\.\d{2,}),\s*(-?\d{1,3}\.\d{2,})$/);
+        if(cm) found.push({address: `Coord: ${cm[1]}, ${cm[2]}`, reference: '', lat: +cm[1], lon: +cm[2]});
+        else found.push({address: part.replace(/\+/g, ' '), reference: '', lat: null, lon: null});
+      }
+    }
+  }catch{}
+
+  // Caso 2: URL de lugar /maps/place/Nombre+Lugar/@lat,lon
+  if(!found.length){
+    const placeMatch = decoded.match(/\/maps\/place\/([^/]+)/i);
+    const atMatch = decoded.match(/@(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,})/);
+    if(placeMatch || atMatch){
+      const label = placeMatch ? placeMatch[1].replace(/\+/g, ' ') : `Coord: ${atMatch[1]}, ${atMatch[2]}`;
+      found.push({
+        address: label,
+        reference: placeMatch ? label : '',
+        lat: atMatch ? +atMatch[1] : null,
+        lon: atMatch ? +atMatch[2] : null
+      });
+    }
+  }
+
+  // Caso 3: parámetro query q= o destination=
+  if(!found.length){
+    try{
+      const u = new URL(urlStr.startsWith('http') ? urlStr : 'https://' + urlStr);
+      const q = u.searchParams.get('destination') || u.searchParams.get('q') || u.searchParams.get('query');
+      if(q){
+        const cm = q.match(/^(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})$/);
+        found.push({
+          address: q,
+          reference: '',
+          lat: cm ? +cm[1] : null,
+          lon: cm ? +cm[2] : null
+        });
+      }
+    }catch{}
+  }
+
+  // Fallback general: extraer coordenadas si no se detectó ruta
+  if(!found.length){
+    let m;
+    while((m = coordRegex.exec(decoded)) !== null){
+      const lat = +m[1], lon = +m[2];
+      if(Math.abs(lat) <= 90 && Math.abs(lon) <= 180){
+        found.push({address: `Coord: ${lat}, ${lon}`, reference: '', lat, lon});
+      }
+    }
+  }
+
+  // Deduplicar consecutivos iguales
+  const unique = [];
+  for(const item of found){
+    const prev = unique[unique.length - 1];
+    if(!prev || prev.address !== item.address || prev.lat !== item.lat){
+      unique.push(item);
+    }
+  }
+
+  const listMatch = urlStr.match(/!11m2!2s([^!&?#]+)/);
+  const isSharedList = !!listMatch;
+  const msg = unique.length
+    ? ''
+    : (isSharedList
+        ? `Lista compartida detectada (ID: ${listMatch[1]}). Google Maps carga los 12 lugares de la lista dentro de su aplicación y no los incluye en la URL. Podés pegar el bloque de texto copiado de la lista o las direcciones abajo para cargarlas todas de una vez.`
+        : 'No se pudieron extraer destinos de ese enlace. Probá con una URL completa de ruta o lugar de Google Maps.');
+  return {items: unique, isShort: false, isSharedList, listId: listMatch ? listMatch[1] : '', warning: msg};
+}
+
+async function importParsedDestinations(items){
+  let added = 0;
+  let skipped = 0;
+  for(const item of items){
+    if(item.lat != null && item.lon != null){
+      addPlaceObject({address: item.address, reference: item.reference || '', lat: item.lat, lon: item.lon});
+      added++;
+    } else if(item.address){
+      try{
+        let res = await geocodeSearch(item.address);
+        if(!res || !res.length){
+          const rDirect = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=2&q=${encodeURIComponent(item.address)}`);
+          if(rDirect.ok) res = await rDirect.json();
+        }
+        if(res && res.length){
+          addPlaceObject({
+            address: item.address,
+            reference: item.reference || res[0].display_name.split(',')[0],
+            lat: +res[0].lat,
+            lon: +res[0].lon
+          });
+          added++;
+        } else {
+          skipped++;
+        }
+      }catch{
+        skipped++;
+      }
+    }
+  }
+  return {added, skipped};
+}
+
+$('importGmapsLinkBtn').onclick = async () => {
+  let raw = $('gmapsImportInput').value.trim();
+  if(!raw){ alert('Pegá un enlace de Google Maps primero.'); return; }
+  const btn = $('importGmapsLinkBtn');
+  btn.disabled = true;
+  btn.textContent = 'Importando...';
+
+  let parsed = parseGoogleMapsUrl(raw);
+  if(parsed.isShort){
+    $('gmapsImportInfo').textContent = 'Detectado enlace corto. Intentando expandir la dirección completa...';
+    const expanded = await resolveShortGoogleMapsUrl(raw);
+    if(expanded){
+      raw = expanded;
+      parsed = parseGoogleMapsUrl(raw);
+    }
+  }
+
+  if(!parsed.items.length){
+    btn.disabled = false;
+    btn.textContent = '🔗 Importar enlace de Maps';
+    $('gmapsImportInfo').textContent = parsed.warning || 'No se encontraron destinos en el enlace.';
+    if(parsed.isShort){
+      const helper = $('shortLinkHelper');
+      helper.style.display = 'block';
+      $('expandedUrlInput').value = '';
+      $('expandedUrlInput').focus();
+      $('openShortTabBtn').onclick = () => window.open(raw, '_blank', 'noopener,noreferrer');
+      $('processExpandedUrlBtn').onclick = async () => {
+        const expVal = $('expandedUrlInput').value.trim();
+        if(!expVal) return;
+        const p2 = parseGoogleMapsUrl(expVal);
+        if(p2.items.length){
+          helper.style.display = 'none';
+          const {added, skipped} = await importParsedDestinations(p2.items);
+          $('gmapsImportInfo').textContent = `Se detectaron ${p2.items.length} parada(s): se agregaron ${added}${skipped ? ` (${skipped} sin coincidencia en Nominatim)` : ''}.`;
+          if(state.places.length >= 2) calculateRealRoute();
+        } else {
+          alert(p2.warning || 'No se detectaron destinos en esa URL.');
+        }
+      };
+    } else {
+      alert(parsed.warning || 'No se encontraron destinos en el enlace.');
+    }
+    return;
+  }
+  $('shortLinkHelper').style.display = 'none';
+  const {items} = parsed;
+  $('gmapsImportInfo').textContent = `Se detectaron ${items.length} destino(s) en el enlace. Geolocalizando y agregando...`;
+  const {added, skipped} = await importParsedDestinations(items);
+  btn.disabled = false;
+  btn.textContent = '🔗 Importar enlace de Maps';
+  if(added > 0){
+    $('gmapsImportInput').value = '';
+    $('gmapsImportInfo').textContent = `Se detectaron ${items.length} parada(s): se agregaron ${added}${skipped ? ` y ${skipped} no se encontraron en Nominatim` : ''}.`;
+    if(state.places.length >= 2) calculateRealRoute();
+  } else {
+    $('gmapsImportInfo').textContent = `Se detectaron ${items.length} parada(s), pero no se pudieron geolocalizar en Nominatim.`;
+  }
+};
+
+function parseKmlText(xmlText){
+  const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+  const placemarks = [...doc.querySelectorAll('Placemark')];
+  const out = [];
+  for(const pm of placemarks){
+    const name = (pm.querySelector('name')?.textContent || '').trim();
+    const desc = (pm.querySelector('description')?.textContent || '').replace(/<[^>]+>/g, ' ').trim();
+    const coordText = (pm.querySelector('Point coordinates')?.textContent || '').trim();
+    if(coordText){
+      const [lonStr, latStr] = coordText.split(',').map(s => s.trim());
+      const lat = +latStr, lon = +lonStr;
+      if(!isNaN(lat) && !isNaN(lon)){
+        out.push({
+          address: desc || name || `Coord: ${lat}, ${lon}`,
+          reference: name,
+          lat, lon
+        });
+      }
+    } else if(name || desc){
+      out.push({address: desc || name, reference: name, lat: null, lon: null});
+    }
+  }
+  return out;
+}
+
+$('importKmlCsvFile').onchange = async e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  try{
+    const text = await f.text();
+    let items = [];
+    if(/\.kml$/i.test(f.name) || text.includes('<kml')){
+      items = parseKmlText(text);
+    } else if(/\.geojson$/i.test(f.name) || text.trim().startsWith('{')){
+      const gj = JSON.parse(text);
+      const feats = gj.features || [];
+      for(const feat of feats){
+        if(feat.geometry && feat.geometry.type === 'Point' && Array.isArray(feat.geometry.coordinates)){
+          const [lon, lat] = feat.geometry.coordinates;
+          const props = feat.properties || {};
+          const title = props.name || props.Name || props.title || '';
+          const addr = props.address || props.Address || props.description || title || `Coord: ${lat}, ${lon}`;
+          items.push({address: addr, reference: title, lat: +lat, lon: +lon});
+        }
+      }
+    } else {
+      // CSV con soporte para columnas de nuestro exportador (Orden, Referencia, Direccion, ..., Latitud, Longitud)
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const splitCsvLine = (line, sep) => {
+        const res = [];
+        let cur = '', inQ = false;
+        for(let c = 0; c < line.length; c++){
+          const ch = line[c];
+          if(ch === '"'){
+            if(inQ && line[c+1] === '"'){ cur += '"'; c++; }
+            else inQ = !inQ;
+          } else if(ch === sep && !inQ){
+            res.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        res.push(cur.trim());
+        return res;
+      };
+
+      const firstSep = lines[0] && lines[0].includes(';') ? ';' : ',';
+      const headerCols = lines[0] ? splitCsvLine(lines[0], firstSep).map(h => h.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')) : [];
+      const hasHeader = headerCols.some(h => ['direccion', 'address', 'referencia', 'latitud', 'lat', 'longitud', 'lon', 'lng'].includes(h));
+
+      const idxRef = headerCols.findIndex(h => ['referencia', 'reference', 'nombre', 'lugar'].includes(h));
+      const idxAddr = headerCols.findIndex(h => ['direccion', 'address', 'calle'].includes(h));
+      const idxLat = headerCols.findIndex(h => ['latitud', 'lat'].includes(h));
+      const idxLon = headerCols.findIndex(h => ['longitud', 'lon', 'lng'].includes(h));
+
+      const defaultRegion = ($('cityHint').value || state.cityHint || 'Salta, Argentina').trim();
+      const appendRegionIfNeeded = (addr) => {
+        if(!addr || !defaultRegion) return addr;
+        const mainRegion = defaultRegion.split(',')[0].trim().toLowerCase();
+        if(mainRegion && addr.toLowerCase().includes(mainRegion)) return addr;
+        return `${addr}, ${defaultRegion}`;
+      };
+
+      for(let i = hasHeader ? 1 : 0; i < lines.length; i++){
+        const sep = lines[i].includes(';') ? ';' : ',';
+        const cols = splitCsvLine(lines[i], sep);
+        if(!cols.length || cols.every(x => !x)) continue;
+
+        let lat = null, lon = null;
+        if(idxLat >= 0 && idxLon >= 0){
+          const la = parseFloat(String(cols[idxLat] || '').replace(',', '.'));
+          const lo = parseFloat(String(cols[idxLon] || '').replace(',', '.'));
+          if(!isNaN(la) && !isNaN(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180){
+            lat = la; lon = lo;
+          }
+        }
+
+        const ref = idxRef >= 0 ? (cols[idxRef] || '') : '';
+        let rawAddr = idxAddr >= 0 ? (cols[idxAddr] || '') : (cols[2] || cols[1] || cols[0] || '');
+        if(!rawAddr && ref) rawAddr = ref;
+        if(rawAddr){
+          const addr = (lat != null && lon != null) ? rawAddr : appendRegionIfNeeded(rawAddr);
+          items.push({
+            address: addr,
+            reference: ref || (addr !== rawAddr ? rawAddr : ''),
+            lat,
+            lon
+          });
+        }
+      }
+    }
+    if(!items.length){ alert('No se encontraron destinos en el archivo seleccionado.'); return; }
+    const {added, skipped} = await importParsedDestinations(items);
+    alert(`Se importaron ${added} destino(s) desde "${f.name}"${skipped ? ` (${skipped} sin coincidencia en Nominatim)` : ''}.`);
+    if(state.places.length >= 2) calculateRealRoute();
+  }catch{
+    alert('No se pudo leer el archivo seleccionado.');
+  }
+  e.target.value = '';
+};
+
+function parseSmartListLines(rawText){
+  const lines = String(rawText || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const skipPatterns = [
+    /^A\d{4}\s+/i,                  // códigos postales sueltos como "A4400 Salta"
+    /^El sitio ya no existe$/i,
+    /^Sitios guardados$/i,
+    /^Lista compartida$/i,
+    /^Operativo\s+\d+/i,
+    /^Carlos Gelves/i,
+    /^\+\s*Guardar$/i,
+    /^Compartir$/i
+  ];
+  const streetRegex = /(?:av\.?|avenida|calle|psje\.?|pasaje|gral\.?|general|santiago del estero|manuela gonz[aá]lez de todd|los abedules|los parrales|urquiza|necochea|leguizam[oó]n|balcarce|sta\.?\s*fe|santa fe|belgrano|mitre|san mart[ií]n|caseros|espa[ñn]a|alvarado|zuvir[ií]a|pellegrini|jujuy|c[oó]rdoba|lerma|entre r[ií]os|rivadavia|bs\.?\s*as\.?|buenos aires).*(?:\d{1,5})|(?:[a-zA-ZáéíóúÁÉÍÓÚñÑ\s.]+\s+\d{1,5}(?:\s*,\s*[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+)?)/i;
+  const out = [];
+  let pendingRef = '';
+
+  for(let i = 0; i < lines.length; i++){
+    const line = lines[i];
+    const cm = line.match(/^(-?\d{1,2}\.\d{2,}),\s*(-?\d{1,3}\.\d{2,})$/);
+    if(cm){
+      out.push({address: `Coord: ${cm[1]}, ${cm[2]}`, reference: pendingRef, lat: +cm[1], lon: +cm[2]});
+      pendingRef = '';
+      continue;
+    }
+    if(skipPatterns.some(rx => rx.test(line))) continue;
+
+    // Si la línea contiene una calle + altura o parece dirección
+    const hasNumber = /\d{1,5}/.test(line);
+    const isPostalCity = /^[A-Z]\d{4}\s+[A-Za-zÀ-ÿ\s]+$/.test(line);
+    if(isPostalCity){
+      // Si ya tenemos un ítem previo sin localidad, anexarle esta localidad
+      if(out.length && !out[out.length - 1].address.toLowerCase().includes(line.replace(/^[A-Z]\d{4}\s+/i,'').toLowerCase())){
+        out[out.length - 1].address = `${out[out.length - 1].address}, ${line.replace(/^[A-Z]\d{4}\s+/i,'').trim()}`;
+      }
+      continue;
+    }
+
+    if(hasNumber && streetRegex.test(line)){
+      const addr = /salta/i.test(line) ? line : `${line}, Salta`;
+      out.push({address: addr, reference: pendingRef, lat: null, lon: null});
+      pendingRef = '';
+    } else if(line.length <= 60){
+      // Posible subtítulo/referencia del alojamiento o lugar (ej. "Depto Güemes", "Casa sol")
+      pendingRef = line;
+    }
+  }
+  return out;
+}
+
+$('importBulkBtn').onclick = async () => {
+  const rawText = ($('bulkAddressesInput').value || '').trim();
+  if(!rawText){ alert('Pegá al menos una dirección o coordenada (una por línea).'); return; }
+  const btn = $('importBulkBtn');
+  btn.disabled = true;
+  btn.textContent = 'Cargando...';
+  const items = parseSmartListLines(rawText);
+  if(!items.length){
+    btn.disabled = false;
+    btn.textContent = '📋 Cargar direcciones en lote';
+    alert('No se detectaron direcciones válidas en el texto pegado.');
+    return;
+  }
+  const {added, skipped} = await importParsedDestinations(items);
+  btn.disabled = false;
+  btn.textContent = '📋 Cargar direcciones en lote';
+  $('bulkStatus').textContent = `Se procesaron ${items.length} línea(s): agregados ${added}${skipped ? ` (${skipped} sin coincidencia en Nominatim)` : ''}.`;
+  if(added > 0){
+    $('bulkAddressesInput').value = '';
+    if(state.places.length >= 2) calculateRealRoute();
+  }
+};
+
+let watchId = null;
+$('watchGpsBtn').onclick = () => {
+  if(!navigator.geolocation){
+    alert('Este navegador no permite geolocalización GPS.');
+    return;
+  }
+  if(watchId !== null){
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    $('watchGpsBtn').textContent = '🛰️ Seguir mi traslado: OFF';
+    $('watchGpsBtn').classList.remove('success');
+    return;
+  }
+  if(!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1'){
+    showGpsHelpPanel('El navegador bloquea el seguimiento GPS porque la página no está en HTTPS.');
+    return;
+  }
+  $('watchGpsBtn').textContent = '🛰️ Conectando...';
+  watchId = navigator.geolocation.watchPosition(pos => {
+    const hb = $('gpsHelpBox');
+    if(hb) hb.remove();
+    state.userPos = {lat: pos.coords.latitude, lon: pos.coords.longitude, label: 'Traslado GPS en vivo'};
+    $('watchGpsBtn').textContent = '🛰️ Seguir mi traslado: ON';
+    $('watchGpsBtn').classList.add('success');
+    updateLocationInfo();
+    persist(false);
+    if(state.places.length) calculateRealRoute();
+  }, err => {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    $('watchGpsBtn').textContent = '🛰️ Seguir mi traslado: OFF';
+    $('watchGpsBtn').classList.remove('success');
+    let msg = 'No se pudo seguir el traslado por GPS.';
+    if(err && err.code === 1) msg = 'Permiso de ubicación denegado o bloqueado por el navegador.';
+    else if(err && err.code === 2) msg = 'Señal GPS no disponible en este momento.';
+    else if(err && err.code === 3) msg = 'Se agotó el tiempo esperando el GPS.';
+    showGpsHelpPanel(msg);
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:3000});
+};
+
+/* Arranque */
+render();
+initMap();
+</script>
+</body>
+</html>
